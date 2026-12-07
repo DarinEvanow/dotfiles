@@ -1,6 +1,6 @@
 {
   "Working Directory" : "\/Users\/darin.evanow",
-  "Prompt Before Closing 2" : false,
+  "Prompt Before Closing 2" : 1,
   "Selected Text Color" : {
     "Red Component" : 0.92156863212585449,
     "Color Space" : "sRGB",

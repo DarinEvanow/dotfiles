@@ -121,6 +121,16 @@ defaults write com.apple.dock minimize-to-application -bool true
 defaults write com.apple.dock show-recents -bool false
 
 ###############################################################################
+# iTerm2                                                                    #
+###############################################################################
+
+# Confirm before quitting, so a stray Cmd+Q doesn't kill every session.
+# Closing a single tab/window is guarded by the profile's "Prompt Before
+# Closing" setting in settings/iterm2_profile.json.
+defaults write com.googlecode.iterm2 PromptOnQuit -bool true
+defaults write com.googlecode.iterm2 OnlyWhenMoreTabs -bool false
+
+###############################################################################
 # Wallpaper                                                                 #
 ###############################################################################
 
