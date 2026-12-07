@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Claude Code status line: model · directory (git branch) · context bar · cost
-# Example: Opus · dotfiles (main) · ▓▓░░░░░░░░ 14% 136k/1M · $0.42
+# Claude Code status line: model · directory (git branch) · context bar · usage limits
+# Example: Opus · dotfiles (main) · ▓▓░░░░░░░░ 14% 136k/1M · 5h 23% 2h14m · 7d 41% 3d4h
 # Claude Code pipes session JSON on stdin; see https://code.claude.com/docs/en/statusline
 input=$(cat)
 
@@ -20,12 +20,36 @@ size=$(j '.context_window.context_window_size // 0')
 # Tokens in the window: input + cache writes + cache reads (what used_percentage is based on).
 used=$(j '(.context_window.current_usage // {}) | ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0))')
 pct=$(j '.context_window.used_percentage // 0 | floor')
-cost=$(j '.cost.total_cost_usd // 0')
 
 dim=$'\e[2m'; reset=$'\e[0m'
-if   (( pct >= 80 )); then color=$'\e[31m'   # red: close to auto-compact
-elif (( pct >= 50 )); then color=$'\e[33m'   # yellow
-else color=$'\e[32m'; fi                     # green
+level_color() {
+  if   (( $1 >= 80 )); then printf '\e[31m'
+  elif (( $1 >= 50 )); then printf '\e[33m'
+  else printf '\e[32m'; fi
+}
+color=$(level_color "$pct")
+
+# Time until a unix epoch: 8040s -> 2h14m, 273600s -> 3d4h
+until_reset() {
+  local s=$(( ${1:-0} - $(date +%s) ))
+  (( s <= 0 )) && return
+  if   (( s >= 86400 )); then echo "$(( s / 86400 ))d$(( s % 86400 / 3600 ))h"
+  elif (( s >= 3600 ));  then echo "$(( s / 3600 ))h$(( s % 3600 / 60 ))m"
+  else echo "$(( s / 60 ))m"; fi
+}
+
+# Subscription usage windows; rate_limits is absent for API-key sessions and before the first response.
+limit_segment() {
+  local label=$1 key=$2 p r left
+  p=$(j ".rate_limits.$key.used_percentage // empty | floor")
+  [[ -z "$p" ]] && return
+  r=$(j ".rate_limits.$key.resets_at // empty")
+  left=$(until_reset "$r")
+  printf '%s%s %s%%%s' "$(level_color "$p")" "$label" "$p" "$reset"
+  [[ -n "$left" ]] && printf ' %s%s%s' "$dim" "$left" "$reset"
+}
+five_hour=$(limit_segment 5h five_hour)
+seven_day=$(limit_segment 7d seven_day)
 
 width=10
 filled=$(( pct * width / 100 )); (( filled > width )) && filled=$width
@@ -47,4 +71,6 @@ context="${color}${bar} ${pct}%${reset}"
 printf '%s' "$model"
 [[ -n "$location" ]] && printf ' · %s' "$location"
 printf ' · %s' "$context"
-printf ' · %s$%.2f%s\n' "$dim" "$cost" "$reset"
+[[ -n "$five_hour" ]] && printf ' · %s' "$five_hour"
+[[ -n "$seven_day" ]] && printf ' · %s' "$seven_day"
+printf '\n'
