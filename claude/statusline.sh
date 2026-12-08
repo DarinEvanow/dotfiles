@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Claude Code status line: model · directory (git branch) · context bar · usage limits
-# Example: Opus · dotfiles (main) · ▓▓░░░░░░░░ 14% 136k/1M · 5h 23% 2h14m · 7d 41% 3d4h
+# Claude Code status line: model effort · directory (git branch) · context bar · usage limits
+# Example: Opus high · dotfiles (main) · ▓▓░░░░░░░░ 14% 136k/1M · 5h 23% 2h14m · 7d 41% 3d4h
 # Claude Code pipes session JSON on stdin; see https://code.claude.com/docs/en/statusline
 input=$(cat)
 
@@ -15,6 +15,8 @@ human() {
 }
 
 model=$(j '.model.display_name // "Claude"')
+# Absent when the model doesn't support the effort parameter.
+effort=$(j '.effort.level // empty')
 dir=$(j '.workspace.current_dir // .cwd // empty')
 size=$(j '.context_window.context_window_size // 0')
 # Tokens in the window: input + cache writes + cache reads (what used_percentage is based on).
@@ -69,6 +71,7 @@ context="${color}${bar} ${pct}%${reset}"
 (( size > 0 )) && context+=" ${dim}$(human "$used")/$(human "$size")${reset}"
 
 printf '%s' "$model"
+[[ -n "$effort" ]] && printf ' %s%s%s' "$dim" "$effort" "$reset"
 [[ -n "$location" ]] && printf ' · %s' "$location"
 printf ' · %s' "$context"
 [[ -n "$five_hour" ]] && printf ' · %s' "$five_hour"
